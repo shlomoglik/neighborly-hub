@@ -74,6 +74,38 @@ async function ready(c) {
   throw new Error("Pilot app did not become ready");
 }
 const button = (page, key) => page.getByRole("button", { name: t[key], exact: true });
+const longEmail = "pilot-household-contact-with-a-long-local-part@very-long-domain.example.test";
+const longLabel = "Very long contact label for the pilot household";
+const international = "+442079460958";
+async function checkHouseholdReflow(page) {
+  for (const width of [320, 360, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+      `Household reflow at ${width}px`,
+    );
+    await page.getByText(longEmail, { exact: true }).first().waitFor();
+    await page.getByText(longLabel, { exact: true }).first().waitFor();
+    for (const href of [
+      `tel:${international}`,
+      "https://wa.me/442079460958",
+      `mailto:${encodeURIComponent(longEmail)}`,
+    ]) {
+      const link = page.locator(`a[href="${href}"]`).first();
+      await link.waitFor();
+      const box = await link.evaluate((element) => {
+        const { left, right } = element.getBoundingClientRect();
+        return { left, right, width: element.offsetWidth, height: element.offsetHeight };
+      });
+      assert(
+        box.width >= 44 && box.height >= 44 && box.left >= -0.1 && box.right <= width + 0.1,
+        `Contact action fits and has a 44px target at ${width}px: ${JSON.stringify(box)}`,
+      );
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 900 });
+}
 async function createLink(page) {
   await page.bringToFront();
   const responsePromise = page.waitForResponse(
@@ -272,7 +304,8 @@ try {
     },
   );
   await check("mobile: edit own contact details and persist visibility", async () => {
-    await residentPage.goto(`${origin}/household/${householdId}`);
+    await residentPage.goto(`${origin}/household`);
+    await residentPage.locator(`a[href="/household/${householdId}"]`).click();
     await residentPage.getByRole("link", { name: t.homeEditContacts, exact: true }).click();
     await button(residentPage, "homeAddContact").click();
     const phone = residentPage.getByLabel(t.phone, { exact: true });
@@ -321,17 +354,37 @@ try {
       .click();
     await button(residentPage, "homeAddContact").click();
     await residentPage.getByLabel(t.homeContactKind, { exact: true }).last().selectOption("email");
-    await residentPage.getByLabel(t.email, { exact: true }).fill("pilot-contact@example.test");
+    await residentPage.getByLabel(t.email, { exact: true }).fill(longEmail);
+    await residentPage.getByLabel(t.homeContactLabel, { exact: true }).last().fill(longLabel);
+    await residentPage
+      .locator("fieldset")
+      .filter({
+        has: residentPage.getByLabel(t.email, { exact: true }),
+      })
+      .last()
+      .locator("label")
+      .filter({
+        has: residentPage.getByRole("radio", { name: t.vis_project, exact: true }),
+      })
+      .click();
+
     await button(residentPage, "save").click();
     await residentPage.waitForURL(`${origin}/household/${householdId}`);
     const { ownContacts } = await (
       await resident.request.get(`${origin}/api/households/${householdId}`)
     ).json();
     assert.equal(ownContacts.find((contact) => contact.kind === "phone").visibility, "project");
-    assert.equal(
-      ownContacts.find((contact) => contact.kind === "email").value,
-      "pilot-contact@example.test",
-    );
+    assert.equal(ownContacts.find((contact) => contact.kind === "email").value, longEmail);
+    assert.equal(ownContacts.find((contact) => contact.kind === "phone").value, "+972501234567");
+    const edit = residentPage.getByRole("button", {
+      name: t.homeEditContact.replace("{value}", "+972501234567"),
+      exact: true,
+    });
+    await edit.click();
+    await residentPage.getByLabel(t.phone, { exact: true }).fill("0044 (20) 7946-0958");
+    await button(residentPage, "save").click();
+    await residentPage.locator(`a[href="tel:${international}"]`).first().waitFor();
+    await checkHouseholdReflow(residentPage);
   });
   let familyLink;
   await check(
@@ -377,6 +430,16 @@ try {
       await familyPage.getByRole("link", { name: t.homeOpen, exact: true }).click();
       await familyPage.getByRole("heading", { name: "Pilot Household", exact: true }).waitFor();
       assert.equal(await familyPage.getByText("Private Pilot Child", { exact: true }).count(), 0);
+      await checkHouseholdReflow(familyPage);
+      assert.equal(
+        await familyPage
+          .getByRole("button", {
+            name: t.homeEditContact.replace("{value}", international),
+            exact: true,
+          })
+          .count(),
+        0,
+      );
     },
   );
   await check(

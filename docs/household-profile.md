@@ -1,6 +1,6 @@
 # Live household profiles and self-service contacts
 
-Requires authoritative migrations 0001–0006 and the existing Google authentication configuration. No new migration, dependency or environment variable is required.
+Requires authoritative migrations 0001–0006 and the existing Google authentication configuration. The phone input uses pinned libphonenumber-js metadata. This feature requires no new migration or environment variable.
 
 ## Behavior and ownership
 
@@ -14,7 +14,7 @@ Contact methods belong to the global person, not to a project or household. The 
 
 The separate [private family workflow](family-membership.md) now manages child profiles and reviewed invitations into occupied households. Delegating representative privileges, adult removal, ownership and household moves remain follow-up work.
 
-Each adult has one card on the household page. Long addresses truncate beside the email action and can be revealed by focusing or tapping the address. The signed-in member’s card links to `/household/:id/contacts/edit`, where they can edit phone numbers, email addresses, labels, and visibility together. Additions and confirmed deletions are staged with other edits and applied by one Save. Cancel discards the draft. Save sends changed records and their original values in one transaction. A conflict keeps the draft visible and blocks Save until the user refreshes and reopens the editor. Storybook covers a narrow contact card in Hebrew and English.
+The signed-in member’s card also links to `/household/:id/contacts/edit` for bulk edits. That form stages additions, updates and confirmed deletions in one transaction. Cancel discards the draft. A conflict keeps the draft visible and blocks Save until the user refreshes and reopens the editor.
 
 ## API
 
@@ -26,9 +26,19 @@ All routes verify the database session. Every success/error response is `private
 | `GET /api/households/:id?page=1` | Authorized summary, adult member page, server-derived `canRename`, and caller's linked person ID and editable contacts or `null` |
 | `PATCH /api/households/:id`      | One strict action: `rename`, `addContact`, `updateContact`, `deleteContact`                                                      |
 
-The `saveContacts` action applies up to 20 additions, updates, and deletions atomically. Rename includes the previously read `expected` name. Contact update/delete include the previously read fields as `expected`; the server compares those values while holding locks and returns `409 STALE_HOUSEHOLD` on mismatch. This is value-based conflict detection, not a version/history system. Creation serializes on the verified person and rejects an existing kind/value (`409 DUPLICATE_CONTACT`), including retries from another household. Creation is capped at 10 contacts per person (`409 CONTACT_LIMIT`); legacy contacts above the cap remain readable/editable/deletable. Phone values require 5–40 characters, at least five digits and phone punctuation; email addresses use shared Zod validation.
+The `saveContacts` action applies up to 20 additions, updates, and deletions atomically. Rename includes the previously read `expected` name. Contact update/delete include the previously read fields as `expected`; the server compares those values while holding locks and returns `409 STALE_HOUSEHOLD` on mismatch. Creation and changed values reject an existing kind/value (`409 DUPLICATE_CONTACT`), including equivalent phone formats and writes from another household. Creation is capped at 10 contacts per person (`409 CONTACT_LIMIT`). Legacy contacts above the cap remain readable, editable and removable. Email addresses use shared Zod validation.
 
 Writes lock the verified identity/person first, followed by the household membership/household and affected contact. Identity unlinking, child status changes, representative revocation and household deactivation serialize against mutations. Manager grants never substitute for edit rights. Contact reads filter other people's private values in SQL before constructing DTOs. Reads use a read-only repeatable-read snapshot.
+
+## Contact cards and phone values
+
+My contact details and member profiles share a contact card. The owner edits one card in place and saves kind, value, label and visibility together with one `updateContact`. Add opens a draft card with managers-only visibility. Save requires a changed, valid draft. Cancel restores the saved card without a write. Confirmed deletion uses the card's original snapshot. The editor prevents switching contacts with a dirty draft and asks before following in-app navigation links. Failed writes keep the draft. A stale edit blocks Save, offers a refresh and shows the current contact before the owner explicitly restarts editing from it. Revoked access clears private values and drafts.
+
+Typing keeps raw phone text, including incomplete input and edits in the middle. Valid numbers display in international form on blur and in read cards. New or changed phone values are validated in the form and at the write boundary, and stored as E.164. Local numbers use Israel in every locale. International input accepts `+` or `00` and common formatting punctuation. Expected snapshots preserve the original value, including whitespace. Metadata-only edits and deletions work on legacy values, including duplicates and values the current validator cannot normalize. Global search matches equivalent local and international representations for authorized contacts.
+
+Member cards receive contact value, label and visibility under the same server-side contact filter. A normalized phone supplies a `tel:` link with the leading plus and a `wa.me` link with the digits. WhatsApp opens on activation without a prefilled message. Ambiguous legacy data retains its saved display value and omits WhatsApp. Email actions use `mailto:`.
+
+Storybook covers the read-only card, owner read/edit/add, save and cancel interactions, validation, saving, conflicts, legacy numbers, long values and narrow RTL and LTR layouts. The household workspace stories show both card placements and use fictional data.
 
 ## Client lifecycle and verification
 

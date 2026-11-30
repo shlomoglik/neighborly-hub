@@ -7,7 +7,7 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import type { Visibility } from "./VisibilitySelector";
 import { ContactAction } from "./ContactAction";
-import { ContactCard, ContactCardDetails } from "./ContactCard";
+import { ContactCard } from "./ContactCard";
 // Values must already be authorized by the caller. Hidden contacts never carry a value.
 export type ContactView = { kind: "phone" | "email" | "whatsapp" } & (
   | { visible: false; value?: never }
@@ -37,7 +37,7 @@ export function MemberRow({
       <div className="flex min-w-0 items-start gap-3">
         <FamilyAvatar name={member.name} size={44} className="shrink-0 rounded-full" />
         <div className="min-w-0 flex-1 space-y-2">
-          <h3 className="break-words font-semibold">
+          <h3 className="wrap-anywhere font-semibold">
             <bdi>{member.name}</bdi>
           </h3>
           <div className="flex flex-wrap gap-2 text-sm">
@@ -66,15 +66,13 @@ export function MemberRow({
         )}
       </div>
       <div className="min-w-0 space-y-2">
-        {member.contacts.map((contact, index) => (
-          <ContactCard key={index}>
-            {contact.visible ? (
-              <ContactCardDetails {...contact} />
-            ) : (
-              <ContactAction kind={contact.kind} visible={false} />
-            )}
-          </ContactCard>
-        ))}
+        {member.contacts.map((contact, index) =>
+          contact.visible ? (
+            <ContactCard key={index} contact={contact} />
+          ) : (
+            <ContactAction key={index} kind={contact.kind} visible={false} />
+          ),
+        )}
       </div>
     </article>
   );

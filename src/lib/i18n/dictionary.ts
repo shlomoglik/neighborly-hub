@@ -456,6 +456,7 @@ export const dict = {
     en: "Edit contact details",
     ru: "Изменить контактные данные",
   },
+  homeEditContact: { he: "עריכת {value}", en: "Edit {value}", ru: "Изменить {value}" },
   homeDeleteContact: { he: "מחיקת {value}", en: "Delete {value}", ru: "Удалить {value}" },
   homeContactEditor: {
     he: "עריכת פרט קשר",
@@ -465,9 +466,49 @@ export const dict = {
   homeContactKind: { he: "סוג פרט הקשר", en: "Contact type", ru: "Тип контакта" },
   homeContactLabel: { he: "תווית (רשות)", en: "Label (optional)", ru: "Метка (необязательно)" },
   homeInvalid: {
-    he: "יש להזין שם תקין, כתובת אימייל תקינה או טלפון בן 5–40 תווים המכיל ספרות וסימני טלפון בלבד.",
-    en: "Enter a valid name, email address, or phone number of 5–40 characters containing only digits and phone punctuation.",
-    ru: "Введите корректное имя, email или номер телефона длиной 5–40 символов, содержащий только цифры и телефонные знаки.",
+    he: "יש להזין שם או פרט קשר תקינים.",
+    en: "Enter a valid name or contact detail.",
+    ru: "Введите корректное имя или контактные данные.",
+  },
+  homeInvalidPhone: {
+    he: "יש להזין מספר ישראלי מלא שמתחיל ב־0, או מספר בינלאומי שמתחיל ב־+ או ב־00.",
+    en: "Enter a complete Israeli number starting with 0, or an international number starting with + or 00.",
+    ru: "Введите полный израильский номер с 0 или международный номер с + или 00.",
+  },
+  homeInvalidEmail: {
+    he: "יש להזין כתובת אימייל תקינה.",
+    en: "Enter a valid email address.",
+    ru: "Введите действительный email.",
+  },
+  homeDiscardContact: {
+    he: "לצאת ולבטל את השינויים בפרט הקשר?",
+    en: "Leave and discard changes to this contact?",
+    ru: "Выйти и отменить изменения контакта?",
+  },
+  homeFinishContact: {
+    he: "כדי לעבור לפרט אחר, יש לשמור או לבטל את העריכה הנוכחית.",
+    en: "Save or cancel this edit before switching contacts.",
+    ru: "Сохраните или отмените изменения перед переходом к другому контакту.",
+  },
+  homeContactConflict: {
+    he: "פרט הקשר השתנה. רעננו ובדקו את הפרט השמור לפני עריכה נוספת.",
+    en: "This contact changed. Refresh and review the saved details before editing again.",
+    ru: "Контакт изменился. Обновите и проверьте сохранённые данные перед редактированием.",
+  },
+  homeReviewContact: {
+    he: "רענון והצגת הפרט השמור",
+    en: "Refresh and review saved contact",
+    ru: "Обновить и посмотреть сохранённый контакт",
+  },
+  homeUseSavedContact: {
+    he: "עריכה מחדש מהפרט השמור",
+    en: "Restart from saved contact",
+    ru: "Начать с сохранённых данных",
+  },
+  homeContactRemoved: {
+    he: "פרט הקשר נמחק.",
+    en: "This contact was removed.",
+    ru: "Контакт удалён.",
   },
   homeStale: {
     he: "הפרטים השתנו מאז פתיחת העריכה. יש לרענן, לבטל את העריכה ולפתוח אותה מחדש לפני שמירה.",

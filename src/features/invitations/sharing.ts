@@ -1,6 +1,8 @@
+import { compactPhone } from "@/lib/phone";
+
 export function whatsappPhone(value: string) {
-  const compact = value.trim().replace(/[\s().-]/g, "");
-  if (!/^\+?\d+$/.test(compact)) return null;
+  const compact = compactPhone(value);
+  if (!compact) return null;
   let digits = compact.replace(/^\+/, "");
   if (digits.startsWith("00")) digits = digits.slice(2);
   else if (digits.startsWith("0")) digits = "972" + digits.slice(1);

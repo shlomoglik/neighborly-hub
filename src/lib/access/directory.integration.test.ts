@@ -161,7 +161,8 @@ describe.skipIf(!url)("PostgreSQL resident authorization", () => {
       .insert(schema.contactMethods)
       .values({ partyId: otherPerson, kind: "email", value: email, visibility: "managers" });
     try {
-      expect((await query("0501234567")).residents.map((r) => r.personId)).toEqual([personA]);
+      for (const value of ["0501234567", "+972 50 1234567", "00972 (50) 1234567"])
+        expect((await query(value)).residents.map((r) => r.personId)).toEqual([personA]);
       expect((await query("VISIBLE.SEARCH")).residents.map((r) => r.personId)).toEqual([personA]);
       expect((await query(personA)).residents[0]).toMatchObject({
         projectId: project,

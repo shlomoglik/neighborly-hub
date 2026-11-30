@@ -5,6 +5,9 @@ import * as s from "../../../drizzle/schema";
 import { loadGrants, scopeFor } from "./grants";
 import {
   householdMutation,
+  normalizeContactValue,
+  prepareContact,
+  sameContactValue,
   sameContact,
   type ContactChange,
   type ContactFields,
@@ -114,6 +117,8 @@ export async function readHousehold(
               personId: s.contactMethods.partyId,
               kind: s.contactMethods.kind,
               value: s.contactMethods.value,
+              label: s.contactMethods.label,
+              visibility: s.contactMethods.visibility,
             })
             .from(s.contactMethods)
             .where(
@@ -168,7 +173,12 @@ export async function readHousehold(
           ...m,
           contacts: contacts
             .filter((c) => c.personId === m.id)
-            .map((c) => ({ kind: c.kind as "phone" | "email", value: c.value })),
+            .map(({ kind, value, label, visibility }) => ({
+              kind: kind as ContactFields["kind"],
+              value,
+              label,
+              visibility: visibility as ContactFields["visibility"],
+            })),
         })),
         page,
         hasNext: members.length > 20 && page < 10000,
@@ -211,36 +221,9 @@ export async function updateHousehold(
       if (!self.primary) throw unavailable();
       if (self.name !== input.expected) throw new HouseholdError(409, "STALE_HOUSEHOLD");
       await tx.update(s.households).set({ displayName: input.name }).where(eq(s.households.id, id));
-    } else if (input.action === "saveContacts") {
-      await saveContacts(tx, self.personId, input.changes);
-    } else if (input.action === "addContact") {
-      const contacts = await tx
-        .select({
-          id: s.contactMethods.id,
-          kind: s.contactMethods.kind,
-          value: s.contactMethods.value,
-        })
-        .from(s.contactMethods)
-        .where(eq(s.contactMethods.partyId, self.personId));
-      if (contacts.some((c) => c.kind === input.contact.kind && c.value === input.contact.value))
-        throw new HouseholdError(409, "DUPLICATE_CONTACT");
-      if (contacts.length >= 10) throw new HouseholdError(409, "CONTACT_LIMIT");
-      await tx.insert(s.contactMethods).values({ ...input.contact, partyId: self.personId });
     } else {
-      const [current] = await tx
-        .select()
-        .from(s.contactMethods)
-        .where(and(eq(s.contactMethods.id, input.id), eq(s.contactMethods.partyId, self.personId)))
-        .for("update");
-      if (!current) throw unavailable();
-      if (!sameContact(current, input.expected)) throw new HouseholdError(409, "STALE_HOUSEHOLD");
-      if (input.action === "deleteContact")
-        await tx.delete(s.contactMethods).where(eq(s.contactMethods.id, current.id));
-      else
-        await tx
-          .update(s.contactMethods)
-          .set(input.contact)
-          .where(eq(s.contactMethods.id, current.id));
+      const batch = input.action === "saveContacts";
+      await saveContacts(tx, self.personId, batch ? input.changes : [input], batch);
     }
     return { id };
   });
@@ -250,6 +233,7 @@ async function saveContacts(
   tx: Parameters<Parameters<Database["transaction"]>[0]>[0],
   personId: string,
   changes: ContactChange[],
+  batch: boolean,
 ) {
   const rows = await tx
     .select()
@@ -261,16 +245,28 @@ async function saveContacts(
   const touched = new Set<string>();
   const replaced = new Set<string>();
   const additions: ContactFields[] = [];
+  const updates = new Map<string, ContactFields>();
   const newValues: ContactFields[] = [];
   let removed = 0;
-  const keyOf = ({ kind, value }: { kind: string; value: string }) => JSON.stringify([kind, value]);
+  const keyOf = ({ kind, value }: { kind: string; value: string }) =>
+    JSON.stringify([
+      kind,
+      normalizeContactValue(kind === "phone" ? "phone" : "email", value) ?? value,
+    ]);
+  const checked = (contact: ContactFields, expected?: ContactFields) => {
+    const prepared = prepareContact(contact, expected);
+    if (!prepared) throw new HouseholdError(400, "INVALID_INPUT");
+    return prepared;
+  };
   for (const change of changes) {
     if (change.action === "addContact") {
-      additions.push(change.contact);
-      newValues.push(change.contact);
+      const contact = checked(change.contact);
+      additions.push(contact);
+      newValues.push(contact);
       continue;
     }
     const current = previous.get(change.id);
+    if (!current && !batch) throw unavailable();
     if (!current || !sameContact(current, change.expected))
       throw new HouseholdError(409, "STALE_HOUSEHOLD");
     if (touched.has(change.id)) throw new HouseholdError(400, "INVALID_INPUT");
@@ -278,9 +274,13 @@ async function saveContacts(
     if (change.action === "deleteContact") {
       replaced.add(change.id);
       removed++;
-    } else if (keyOf(change.contact) !== keyOf(current)) {
-      replaced.add(change.id);
-      newValues.push(change.contact);
+    } else {
+      const contact = checked(change.contact, change.expected);
+      updates.set(change.id, contact);
+      if (!sameContactValue(change.contact, current)) {
+        replaced.add(change.id);
+        newValues.push(contact);
+      }
     }
   }
 
@@ -293,11 +293,11 @@ async function saveContacts(
     keys.add(key);
   }
 
-  for (const change of changes) {
-    if (change.action === "addContact") continue;
-    const target = and(eq(s.contactMethods.id, change.id), eq(s.contactMethods.partyId, personId));
-    if (change.action === "deleteContact") await tx.delete(s.contactMethods).where(target);
-    else await tx.update(s.contactMethods).set(change.contact).where(target);
+  for (const id of touched) {
+    const target = and(eq(s.contactMethods.id, id), eq(s.contactMethods.partyId, personId));
+    const contact = updates.get(id);
+    if (contact) await tx.update(s.contactMethods).set(contact).where(target);
+    else await tx.delete(s.contactMethods).where(target);
   }
   if (additions.length)
     await tx
