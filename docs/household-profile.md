@@ -14,7 +14,7 @@ Contact methods belong to the global person, not to a project or household. The 
 
 The separate [private family workflow](family-membership.md) now manages child profiles and reviewed invitations into occupied households. Delegating representative privileges, adult removal, ownership and household moves remain follow-up work.
 
-The signed-in member’s card also links to `/household/:id/contacts/edit` for bulk edits. That form stages additions, updates and confirmed deletions in one transaction. Cancel discards the draft. A conflict keeps the draft visible and blocks Save until the user refreshes and reopens the editor.
+The signed-in member’s card links to `/household/:id/contacts/edit` for bulk edits. That form stages additions, updates and confirmed deletions in one transaction. Cancel discards the draft. A conflict keeps the draft visible and blocks Save until the user refreshes and reopens the editor.
 
 ## API
 
@@ -32,13 +32,11 @@ Writes lock the verified identity/person first, followed by the household member
 
 ## Contact cards and phone values
 
-My contact details and member profiles share a contact card. The owner edits one card in place and saves kind, value, label and visibility together with one `updateContact`. Add opens a draft card with managers-only visibility. Save requires a changed, valid draft. Cancel restores the saved card without a write. Confirmed deletion uses the card's original snapshot. The editor prevents switching contacts with a dirty draft and asks before following in-app navigation links. Failed writes keep the draft. A stale edit blocks Save, offers a refresh and shows the current contact before the owner explicitly restarts editing from it. Revoked access clears private values and drafts.
-
 Typing keeps raw phone text, including incomplete input and edits in the middle. Valid numbers display in international form on blur and in read cards. New or changed phone values are validated in the form and at the write boundary, and stored as E.164. Local numbers use Israel in every locale. International input accepts `+` or `00` and common formatting punctuation. Expected snapshots preserve the original value, including whitespace. Metadata-only edits and deletions work on legacy values, including duplicates and values the current validator cannot normalize. Global search matches equivalent local and international representations for authorized contacts.
 
 Member cards receive contact value, label and visibility under the same server-side contact filter. A normalized phone supplies a `tel:` link with the leading plus and a `wa.me` link with the digits. WhatsApp opens on activation without a prefilled message. Ambiguous legacy data retains its saved display value and omits WhatsApp. Email actions use `mailto:`.
 
-Storybook covers the read-only card, owner read/edit/add, save and cancel interactions, validation, saving, conflicts, legacy numbers, long values and narrow RTL and LTR layouts. The household workspace stories show both card placements and use fictional data.
+Storybook covers the read-only card and phone input, including legacy numbers, long values and narrow RTL and LTR layouts. The stories use fictional data.
 
 ## Client lifecycle and verification
 

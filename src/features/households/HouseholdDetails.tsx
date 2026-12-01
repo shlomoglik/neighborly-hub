@@ -9,7 +9,7 @@ import { householdApi } from "./household-api";
 export function HouseholdDetails({ id }: { id: string }) {
   const shared = useContext(HouseholdNavigationContext);
   return shared ? (
-    <LiveHousehold key={id} id={id} workspace={shared} />
+    <LiveHousehold id={id} workspace={shared} />
   ) : (
     <StandaloneHousehold key={id} id={id} />
   );

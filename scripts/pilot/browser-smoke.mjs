@@ -76,8 +76,8 @@ async function ready(c) {
 const button = (page, key) => page.getByRole("button", { name: t[key], exact: true });
 const longEmail = "pilot-household-contact-with-a-long-local-part@very-long-domain.example.test";
 const longLabel = "Very long contact label for the pilot household";
-const international = "+442079460958";
-async function checkHouseholdReflow(page) {
+const localPhone = "+972501234567";
+async function checkHouseholdReflow(page, phone) {
   for (const width of [320, 360, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     assert.equal(
@@ -88,8 +88,8 @@ async function checkHouseholdReflow(page) {
     await page.getByText(longEmail, { exact: true }).first().waitFor();
     await page.getByText(longLabel, { exact: true }).first().waitFor();
     for (const href of [
-      `tel:${international}`,
-      "https://wa.me/442079460958",
+      `tel:${phone}`,
+      `https://wa.me/${phone.slice(1)}`,
       `mailto:${encodeURIComponent(longEmail)}`,
     ]) {
       const link = page.locator(`a[href="${href}"]`).first();
@@ -353,19 +353,17 @@ try {
       .filter({ has: residentPage.getByRole("radio", { name: t.vis_project, exact: true }) })
       .click();
     await button(residentPage, "homeAddContact").click();
-    await residentPage.getByLabel(t.homeContactKind, { exact: true }).last().selectOption("email");
-    await residentPage.getByLabel(t.email, { exact: true }).fill(longEmail);
-    await residentPage.getByLabel(t.homeContactLabel, { exact: true }).last().fill(longLabel);
-    await residentPage
-      .locator("fieldset")
-      .filter({
-        has: residentPage.getByLabel(t.email, { exact: true }),
-      })
-      .last()
+    const emailDraft = residentPage
+      .getByRole("group", { name: t.homeAddContact, exact: true })
+      .last();
+    await emailDraft
+      .getByRole("combobox", { name: t.homeContactKind, exact: true })
+      .selectOption("email");
+    await emailDraft.getByLabel(t.email, { exact: true }).fill(longEmail);
+    await emailDraft.getByLabel(t.homeContactLabel, { exact: true }).fill(longLabel);
+    await emailDraft
       .locator("label")
-      .filter({
-        has: residentPage.getByRole("radio", { name: t.vis_project, exact: true }),
-      })
+      .filter({ has: emailDraft.getByRole("radio", { name: t.vis_project, exact: true }) })
       .click();
 
     await button(residentPage, "save").click();
@@ -375,16 +373,8 @@ try {
     ).json();
     assert.equal(ownContacts.find((contact) => contact.kind === "phone").visibility, "project");
     assert.equal(ownContacts.find((contact) => contact.kind === "email").value, longEmail);
-    assert.equal(ownContacts.find((contact) => contact.kind === "phone").value, "+972501234567");
-    const edit = residentPage.getByRole("button", {
-      name: t.homeEditContact.replace("{value}", "+972501234567"),
-      exact: true,
-    });
-    await edit.click();
-    await residentPage.getByLabel(t.phone, { exact: true }).fill("0044 (20) 7946-0958");
-    await button(residentPage, "save").click();
-    await residentPage.locator(`a[href="tel:${international}"]`).first().waitFor();
-    await checkHouseholdReflow(residentPage);
+    assert.equal(ownContacts.find((contact) => contact.kind === "phone").value, localPhone);
+    await checkHouseholdReflow(residentPage, localPhone);
   });
   let familyLink;
   await check(
@@ -430,16 +420,7 @@ try {
       await familyPage.getByRole("link", { name: t.homeOpen, exact: true }).click();
       await familyPage.getByRole("heading", { name: "Pilot Household", exact: true }).waitFor();
       assert.equal(await familyPage.getByText("Private Pilot Child", { exact: true }).count(), 0);
-      await checkHouseholdReflow(familyPage);
-      assert.equal(
-        await familyPage
-          .getByRole("button", {
-            name: t.homeEditContact.replace("{value}", international),
-            exact: true,
-          })
-          .count(),
-        0,
-      );
+      await checkHouseholdReflow(familyPage, localPhone);
     },
   );
   await check(
