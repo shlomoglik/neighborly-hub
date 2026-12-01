@@ -156,15 +156,11 @@ export function HouseholdWorkspace({
               return {
                 ...member,
                 contactEditHref: own && editHref ? editHref : undefined,
-                contacts: own
-                  ? own.map(({ kind, value, label, visibility }) => ({
-                      kind,
-                      value,
-                      label,
-                      visibility: toVisibility(visibility),
-                      visible: true as const,
-                    }))
-                  : member.contacts.map((contact) => ({ ...contact, visible: true as const })),
+                contacts: (own ?? member.contacts).map((contact) => ({
+                  ...contact,
+                  visibility: toVisibility(contact.visibility),
+                  visible: true as const,
+                })),
               };
             })}
           />
