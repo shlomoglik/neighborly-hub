@@ -364,7 +364,7 @@ try {
     await emailDraft.getByLabel(t.homeContactLabel, { exact: true }).fill(longLabel);
     await emailDraft
       .locator("label")
-      .filter({ has: emailDraft.getByRole("radio", { name: t.vis_project, exact: true }) })
+      .filter({ has: residentPage.getByRole("radio", { name: t.vis_project, exact: true }) })
       .click();
 
     await button(residentPage, "save").click();
