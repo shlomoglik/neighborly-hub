@@ -5,7 +5,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as s from "../../../drizzle/schema";
 import { createAuth } from "../auth/create-auth";
-import { readDirectory } from "./directory";
+import { readDirectory, readGlobalSearch } from "./directory";
 import { householdBodyLimit, type SavedContact } from "./household-contracts";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/server", () => ({ getAuth: async () => fixture.auth }));
@@ -338,7 +338,95 @@ describe.skipIf(!url)("Live household privacy and self-service with signed sessi
       (await write(adult, batch({ action: "deleteContact", id: second, expected: secondSnapshot })))
         .status,
     ).toBe(200);
-    expect(await currentContacts()).toEqual([{ id: first, ...update.contact }, own[2]]);
+    expect(await currentContacts()).toEqual([
+      { id: first, ...update.contact, value: "+972506789012" },
+      own[2],
+    ]);
+  });
+  it("normalizes new values, compares raw legacy snapshots, and protects normalized duplicates", async () => {
+    const legacy = { kind: "phone", value: " 12345 ", label: "Old label", visibility: "managers" };
+    const equivalent = { ...legacy, value: "052 555-0123" };
+    const [legacyRow, localRow, canonicalRow] = await fixture.db
+      .insert(s.contactMethods)
+      .values(
+        [legacy, equivalent, { ...equivalent, value: "+972525550123" }].map((contact) => ({
+          ...contact,
+          partyId: pRep,
+        })),
+      )
+      .returning({ id: s.contactMethods.id });
+    const change = (id: string, expected: typeof legacy, contact: typeof legacy) =>
+      write(rep, { action: "updateContact", id, expected, contact });
+    const privateEdit = { ...legacy, label: "New label", visibility: "building" };
+
+    expect((await change(legacyRow.id, { ...legacy, value: "12345" }, privateEdit)).status).toBe(
+      409,
+    );
+    expect((await change(legacyRow.id, legacy, { ...privateEdit, value: "12345" })).status).toBe(
+      400,
+    );
+    expect((await change(legacyRow.id, legacy, privateEdit)).status).toBe(200);
+    expect((await (await get(rep)).json()).ownContacts).toContainEqual({
+      id: legacyRow.id,
+      ...privateEdit,
+    });
+    expect(JSON.stringify(await (await get(neighbor)).json())).not.toContain(privateEdit.label);
+    expect(JSON.stringify(await (await get(manager)).json())).toContain(privateEdit.label);
+
+    const labelOnly = { ...equivalent, label: "Legacy duplicate label" };
+    expect((await change(localRow.id, equivalent, labelOnly)).status).toBe(200);
+    const international = { ...privateEdit, value: "00972 52 555 0123" };
+    for (const response of [
+      await write(rep, { action: "addContact", contact: international }),
+      await change(legacyRow.id, privateEdit, international),
+    ]) {
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ error: "DUPLICATE_CONTACT" });
+    }
+
+    const updated = {
+      ...privateEdit,
+      value: "054 555-0199",
+      label: "Updated together",
+      visibility: "project",
+    };
+    expect((await change(legacyRow.id, privateEdit, updated)).status).toBe(200);
+    const saved = { ...updated, value: "+972545550199" };
+    for (const viewer of [rep, neighbor, manager]) {
+      const data: { members: { id: string; contacts: unknown[] }[] } = await (
+        await get(viewer)
+      ).json();
+      expect(data.members.find(({ id }) => id === pRep)?.contacts).toContainEqual(saved);
+    }
+    for (const query of ["054-555-0199", "+972 54 555 0199", "00972 54 555 0199"]) {
+      expect(
+        (await readGlobalSearch(fixture.db, neighbor, { query, page: 1 }))?.residents.map(
+          ({ personId }) => personId,
+        ),
+      ).toEqual([pRep]);
+    }
+    for (const [id, expected] of [
+      [legacyRow.id, saved],
+      [localRow.id, labelOnly],
+      [canonicalRow.id, { ...equivalent, value: "+972525550123" }],
+    ] as const) {
+      expect((await write(rep, { action: "deleteContact", id, expected })).status).toBe(200);
+    }
+
+    expect(
+      (
+        await write(rep, {
+          action: "addContact",
+          contact: { ...legacy, value: "001 (202) 555-0101" },
+        })
+      ).status,
+    ).toBe(200);
+    const added = (await (await get(rep)).json()).ownContacts.find(
+      (c: { value: string }) => c.value === "+12025550101",
+    );
+    expect(added).toBeTruthy();
+    const { id, ...expected } = added;
+    expect((await write(rep, { action: "deleteContact", id, expected })).status).toBe(200);
   });
   it("serializes simultaneous edits across households and rejects duplicate contact retries", async () => {
     const responses = await Promise.all([

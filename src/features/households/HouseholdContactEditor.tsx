@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { usePrivateAction } from "@/features/shared/use-private-action";
 import {
   householdMutation,
+  prepareContact,
   sameContact,
   type ContactChange,
   type ContactFields,
@@ -39,13 +40,25 @@ function toDraft({ id, ...value }: SavedContact): ContactDraft {
 }
 
 function getChanges(drafts: ContactDraft[]) {
-  return drafts.flatMap<ContactChange>(({ value, original, removed }) => {
-    if (!original) return [{ action: "addContact", contact: value }];
+  const changes: ContactChange[] = [];
+  for (const { value, original, removed } of drafts) {
+    if (!original) {
+      const contact = prepareContact(value);
+      if (!contact) return null;
+      changes.push({ action: "addContact", contact });
+      continue;
+    }
     const { id, ...expected } = original;
-    if (removed) return [{ action: "deleteContact", id, expected }];
-    if (sameContact(value, expected)) return [];
-    return [{ action: "updateContact", id, contact: value, expected }];
-  });
+    if (removed) {
+      changes.push({ action: "deleteContact", id, expected });
+      continue;
+    }
+    const contact = prepareContact(value, expected);
+    if (!contact) return null;
+    if (!sameContact(contact, expected))
+      changes.push({ action: "updateContact", id, contact, expected });
+  }
+  return changes;
 }
 
 export function HouseholdContactEditor({ id }: { id: string }) {
@@ -153,7 +166,7 @@ export function ContactEditorForm({
           <ContactFieldsEditor
             key={draft.key}
             value={draft.value}
-            adding={!draft.original}
+            expected={draft.original}
             headerAction={
               <Button
                 type="button"

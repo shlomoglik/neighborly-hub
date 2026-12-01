@@ -54,7 +54,7 @@ it.each(["he", "en", "ru"] as const)(
     render(localized(props(), lang));
     expect(screen.getByRole("heading", { name: translate(lang, "directory") })).toBeTruthy();
     expect(screen.getByRole("link", { name: translate(lang, "call") }).getAttribute("href")).toBe(
-      "tel:0501234567",
+      "tel:+972501234567",
     );
     expect(screen.getByLabelText(translate(lang, "project"))).toBeTruthy();
     expect(

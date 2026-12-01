@@ -1,4 +1,5 @@
 import "server-only";
+import { phoneSearchDigits } from "@/lib/phone";
 import { and, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as s from "../../../drizzle/schema";
@@ -74,6 +75,13 @@ async function readScopedDirectory(
         ),
       );
       const search = `%${options.query.replace(/[\\%_]/g, "\\$&")}%`;
+      const phoneDigits = sql`regexp_replace(${s.contactMethods.value}, '[^0-9]', '', 'g')`;
+      const phoneMatches =
+        or(
+          ...phoneSearchDigits(options.query).map(
+            (digits) => sql`${phoneDigits} like ${`%${digits}%`}`,
+          ),
+        ) ?? sql`false`;
       // Page resident identities before joining contacts, so one person is never split across pages.
       const candidates = await tx
         .select({ householdId: s.households.id, personId: s.people.partyId })
@@ -103,8 +111,7 @@ async function readScopedDirectory(
                       and (
                         (${s.contactMethods.kind} in ('phone', 'email') and ${ilike(s.contactMethods.value, search)})
                         or (${s.contactMethods.kind} = 'phone'
-                          and ${/^[+\d\s().-]+$/.test(options.query) && options.query.replace(/\D/g, "").length >= 2}
-                          and regexp_replace(${s.contactMethods.value}, '[^0-9]', '', 'g') like ${`%${options.query.replace(/\D/g, "")}%`})
+                          and ${phoneMatches})
                       )
                   )`
                     : sql`false`,

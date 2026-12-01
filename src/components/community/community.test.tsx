@@ -42,7 +42,7 @@ describe("community building blocks", () => {
       ),
     );
     expect(screen.getByRole("link", { name: translate(lang, "call") }).getAttribute("href")).toBe(
-      "tel:0501234567",
+      "tel:+972501234567",
     );
     expect(
       screen.getByRole("radio", { name: translate(lang, "vis_managers") }).hasAttribute("checked"),

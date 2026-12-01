@@ -6,7 +6,7 @@ Use [Storybook](docs/storybook.md) to review the components and states before im
 
 - Use semantic theme tokens such as `bg-background`, `bg-card`, `text-muted-foreground`, and `text-destructive`. Reuse the shared buttons, inputs, and cards for their spacing, focus states, and 44 px touch targets.
 - Use the typed dictionary for Hebrew, English, and Russian. Let layout follow the reading direction. Keep phone and email values LTR, and use `bdi` for mixed-script user names.
-- Check narrow widths in Hebrew and English. Let form fields and titles wrap as needed. In compact read-only contact rows, keep the action beside the value and make the full truncated value available on focus or tap.
+- Check narrow widths in Hebrew and English. Let form fields and titles wrap as needed. In household contact cards, let long values wrap in full and move contact actions below them when space is tight.
 
 ## Editable cards and groups of fields
 
@@ -14,4 +14,4 @@ Use [Storybook](docs/storybook.md) to review the components and states before im
 - Put actions that affect the entire card in its header. Use a trash icon at the header’s inline end for removal (top left in Hebrew, top right in English and Russian). Use a shared icon button with a visible keyboard focus state, a localized accessible name that identifies the item when possible, and `type="button"` inside forms. Give the icon a full touch target.
 - Confirm deletion of a saved item. When the editor saves a batch, stage the confirmed removal in the same draft as field edits and apply it on Save. An unsaved card can be discarded directly. Keep page-level actions such as Save and Cancel after the set of cards.
 
-Use **Features / Households / HouseholdWorkspace / Bulk Edit** and **Bulk Edit Ltr** as the reference for editable contact cards. Use synthetic data in stories and check that the header action stays inside the card and ahead of its fields in both directions.
+Use **Features / Community / ContactCard** for read-only contact cards and **Features / Households / HouseholdWorkspace / Bulk Edit** for the bulk editor. Use synthetic data in stories and check that the header action stays inside the card and ahead of its fields in both directions.

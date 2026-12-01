@@ -37,7 +37,7 @@ const meta = {
           id: "fictional-person",
           name: "Dana Cohen",
           primary: true,
-          contacts: [{ kind: "phone", value: "0501234567" }],
+          contacts: [{ kind: "phone", value: "0501234567", label: null, visibility: "managers" }],
         },
       ],
       page: 1,

@@ -1,64 +1,62 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
+import type { ReactNode } from "react";
 import { useI18n } from "@/lib/i18n/context";
+import { normalizeContactPhone } from "@/lib/phone";
 import { ContactAction } from "./ContactAction";
 import type { Visibility } from "./VisibilitySelector";
 
-export function ContactCard({ children }: { children: ReactNode }) {
-  return <div className="min-w-0 space-y-2 rounded-xl border bg-card p-3">{children}</div>;
-}
-
-// The caller supplies only contact fields the viewer is authorized to see.
-export function ContactCardDetails({
-  kind,
-  value,
-  label,
-  visibility,
-}: {
+export type ContactDetails = {
   kind: "phone" | "email" | "whatsapp";
   value: string;
   label?: string | null;
   visibility?: Visibility;
+};
+
+export function ContactCard({
+  contact,
+  actions,
+  children,
+}: {
+  contact: ContactDetails;
+  actions?: ReactNode;
+  children?: ReactNode;
 }) {
   const { t } = useI18n();
-  const [showValue, setShowValue] = useState(false);
   return (
-    <div className="min-w-0 space-y-1">
-      <div className="flex min-w-0 items-center gap-2">
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="text-sm font-medium">{t(kind)}</p>
-          <TooltipProvider>
-            <Tooltip open={showValue} onOpenChange={setShowValue}>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  className="block max-w-full cursor-help truncate text-sm tabular-nums"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    setShowValue(true);
-                  }}
-                  dir="ltr"
-                >
-                  {value}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent className="max-w-[calc(100vw-2rem)] wrap-anywhere" dir="ltr">
-                {value}
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+    <div className="min-w-0 space-y-2 rounded-xl border bg-card p-3">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-1">
+        <span className="min-w-0 font-medium">{t(contact.kind)}</span>
+        {actions && <div className="ms-auto flex flex-wrap gap-1">{actions}</div>}
+      </div>
+      {children ?? <ContactCardDetails {...contact} />}
+    </div>
+  );
+}
+
+export function ContactCardDetails({ kind, value, label, visibility }: ContactDetails) {
+  const { t } = useI18n();
+  const formatted = kind === "phone" ? (normalizeContactPhone(value)?.display ?? value) : value;
+  return (
+    <div className="min-w-0 space-y-2 text-sm">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <p className="min-w-0 basis-40 grow wrap-anywhere">
+          <bdi dir="ltr" className="tabular-nums">
+            {formatted}
+          </bdi>
+        </p>
+        <div className="flex min-w-0 max-w-full flex-wrap gap-1">
+          <ContactAction kind={kind} value={value} />
+          {kind === "phone" && <ContactAction kind="whatsapp" value={value} />}
         </div>
-        <ContactAction kind={kind} value={value} />
       </div>
       {label && (
-        <p className="break-words text-sm text-muted-foreground">
+        <p className="wrap-anywhere text-muted-foreground">
           <bdi>{label}</bdi>
         </p>
       )}
       {visibility && (
-        <p className="text-sm text-muted-foreground">
+        <p className="wrap-anywhere text-muted-foreground">
           {t(
             visibility === "admins"
               ? "vis_managers"

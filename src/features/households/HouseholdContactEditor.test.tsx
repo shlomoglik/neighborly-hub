@@ -59,7 +59,7 @@ it("edits phone and email together with one Save and the original values for con
   fireEvent.change(screen.getByDisplayValue(contacts[0].value), {
     target: { value: "next@example.test" },
   });
-  fireEvent.change(screen.getByDisplayValue(contacts[1].value), {
+  fireEvent.change(screen.getByDisplayValue("+972 50-123-4567"), {
     target: { value: "0507654321" },
   });
   fireEvent.click(save());
@@ -70,7 +70,7 @@ it("edits phone and email together with one Save and the original values for con
         action: "updateContact",
         id,
         expected,
-        contact: { ...expected, value: index ? "0507654321" : "next@example.test" },
+        contact: { ...expected, value: index ? "+972507654321" : "next@example.test" },
       })),
     }),
   );
@@ -104,7 +104,7 @@ it("defaults new details to managers, rejects invalid values and stages removals
         { action: "deleteContact", id, expected },
         {
           action: "addContact",
-          contact: { kind: "phone", value: "0501234567", label: null, visibility: "managers" },
+          contact: { kind: "phone", value: "+972501234567", label: null, visibility: "managers" },
         },
       ],
     }),

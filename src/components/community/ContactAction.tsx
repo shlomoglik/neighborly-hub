@@ -2,6 +2,7 @@
 import { useI18n } from "@/lib/i18n/context";
 import { LockKeyhole, Phone, Mail, MessageCircle } from "lucide-react";
 import { Button } from "../ui/button";
+import { compactPhone, normalizeContactPhone } from "@/lib/phone";
 export function ContactAction({
   kind,
   value,
@@ -21,16 +22,24 @@ export function ContactAction({
         {t("contactHidden")}
       </span>
     );
-  const digits = value.replace(/\D/g, "");
+  const canonical = kind === "email" ? null : normalizeContactPhone(value)?.canonical;
+  if (kind === "whatsapp" && !canonical) return null;
+  const legacyDial = compactPhone(value);
+  if (kind === "phone" && !canonical && !legacyDial) return null;
   const href =
     kind === "email"
       ? `mailto:${encodeURIComponent(value)}`
       : kind === "whatsapp"
-        ? `https://wa.me/${digits}`
-        : `tel:${digits}`;
+        ? `https://wa.me/${canonical?.slice(1)}`
+        : `tel:${canonical ?? legacyDial}`;
   return (
-    <Button variant="outline" size="sm" className="shrink-0 whitespace-nowrap" asChild>
-      <a href={href} aria-label={label}>
+    <Button variant="outline" size="sm" className="min-w-11 max-w-full" asChild>
+      <a
+        href={href}
+        aria-label={label}
+        target={kind === "whatsapp" ? "_blank" : undefined}
+        rel={kind === "whatsapp" ? "noopener noreferrer" : undefined}
+      >
         <Icon aria-hidden="true" />
         {label}
       </a>

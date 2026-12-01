@@ -44,7 +44,7 @@ export function VisibilitySelector({
                 value={option}
                 onChange={() => onChange(option)}
               />
-              <span className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border bg-card px-2 py-3 text-center text-xs transition-colors duration-150 peer-checked:border-primary peer-checked:bg-primary/10 peer-checked:text-primary peer-focus-visible:outline-2 peer-focus-visible:outline-primary peer-disabled:opacity-50">
+              <span className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border bg-card px-2 py-3 text-center text-xs wrap-anywhere transition-colors duration-150 peer-checked:border-primary peer-checked:bg-primary/10 peer-checked:text-primary peer-focus-visible:outline-2 peer-focus-visible:outline-primary peer-disabled:opacity-50">
                 <Icon aria-hidden="true" className="size-5 shrink-0" />
                 {t(key)}
               </span>

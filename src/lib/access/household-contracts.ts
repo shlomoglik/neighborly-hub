@@ -1,25 +1,18 @@
 import { z } from "zod";
+import { normalizeContactPhone } from "@/lib/phone";
 
 export const householdName = z.string().trim().min(1).max(100);
-export const contactValue = z.discriminatedUnion("kind", [
-  z
-    .object({
-      kind: z.literal("phone"),
-      value: z
-        .string()
-        .trim()
-        .min(5)
-        .max(40)
-        .regex(/^\+?[0-9 ()-]+$/)
-        .refine((value) => value.replace(/\D/g, "").length >= 5),
-    })
-    .strict(),
-  z.object({ kind: z.literal("email"), value: z.string().trim().email().max(254) }).strict(),
-]);
+const email = z.string().trim().email().max(254);
+export function normalizeContactValue(kind: ContactFields["kind"], value: string) {
+  if (kind === "phone")
+    return value.trim().length <= 40 ? (normalizeContactPhone(value)?.canonical ?? null) : null;
+  const parsed = email.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
 export const contactFields = z
   .object({
     kind: z.enum(["phone", "email"]),
-    value: z.string().trim().min(1).max(254),
+    value: z.string().max(1000),
     label: z.string().trim().max(50).nullable(),
     visibility: z.enum(["managers", "building", "project"]),
   })
@@ -33,17 +26,13 @@ const expectedContact = z
     visibility: z.enum(["managers", "building", "project"]),
   })
   .strict();
-const validContact = (c: z.infer<typeof contactFields>) =>
-  contactValue.safeParse({ kind: c.kind, value: c.value }).success;
 const contactActions = [
-  z
-    .object({ action: z.literal("addContact"), contact: contactFields.refine(validContact) })
-    .strict(),
+  z.object({ action: z.literal("addContact"), contact: contactFields }).strict(),
   z
     .object({
       action: z.literal("updateContact"),
       id: z.string().uuid(),
-      contact: contactFields.refine(validContact),
+      contact: contactFields,
       expected: expectedContact,
     })
     .strict(),
@@ -68,13 +57,26 @@ export const householdMutation = z.discriminatedUnion("action", [
 export const householdBodyLimit = 288 * 1024;
 export type ContactChange = z.input<typeof contactChange>;
 export type ContactFields = z.infer<typeof contactFields>;
+export function sameContactValue(
+  a: { kind: string; value: string },
+  b: { kind: string; value: string },
+) {
+  return a.kind === b.kind && a.value === b.value;
+}
+export function prepareContact(
+  contact: ContactFields,
+  expected?: ContactFields,
+): ContactFields | null {
+  if (expected && sameContactValue(contact, expected)) return contact;
+  const value = normalizeContactValue(contact.kind, contact.value);
+  return value === null ? null : { ...contact, value };
+}
+
 export function sameContact(
   a: { kind: string; value: string; label: string | null; visibility: string },
   b: ContactFields,
 ) {
-  return (
-    a.kind === b.kind && a.value === b.value && a.label === b.label && a.visibility === b.visibility
-  );
+  return sameContactValue(a, b) && a.label === b.label && a.visibility === b.visibility;
 }
 
 export type SavedContact = { id: string } & ContactFields;
@@ -96,7 +98,7 @@ export type HouseholdDetail = HouseholdSummary & {
     id: string;
     name: string;
     primary: boolean;
-    contacts: { kind: "phone" | "email"; value: string }[];
+    contacts: ContactFields[];
   }[];
   page: number;
   hasNext: boolean;
