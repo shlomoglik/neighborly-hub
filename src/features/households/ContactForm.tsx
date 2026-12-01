@@ -1,8 +1,9 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useId, type ReactNode, type Ref } from "react";
 import { PhoneInput } from "@/components/community/PhoneInput";
 import { VisibilitySelector, type Visibility } from "@/components/community/VisibilitySelector";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   normalizeContactValue,
@@ -24,13 +25,74 @@ const contactVisibility: Record<Visibility, ContactFields["visibility"]> = {
 
 export const toVisibility = (value: ContactFields["visibility"]) => visibility[value];
 
+export function ContactForm({
+  inputRef,
+  value,
+  expected,
+  busy,
+  canSave,
+  onChange,
+  onSubmit,
+  onCancel,
+  feedback,
+}: {
+  inputRef?: Ref<HTMLInputElement>;
+  value: ContactFields;
+  expected?: ContactFields;
+  busy: boolean;
+  canSave: boolean;
+  onChange: (patch: Partial<ContactFields>) => void;
+  onSubmit: () => void;
+  onCancel: () => void;
+  feedback?: ReactNode;
+}) {
+  const { t } = useI18n();
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canSave && !busy) onSubmit();
+      }}
+    >
+      <fieldset disabled={busy} className="min-w-0 space-y-3">
+        <legend className="sr-only">{t(expected ? "homeContactEditor" : "homeAddContact")}</legend>
+        <ContactFieldsInputs
+          value={value}
+          expected={expected}
+          onChange={onChange}
+          inputRef={inputRef}
+          autoFocus
+        />
+        {feedback}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={!canSave} loading={busy}>
+            {t(busy ? "saving" : "save")}
+          </Button>
+          <Button type="button" variant="outline" onClick={onCancel}>
+            {t("cancel")}
+          </Button>
+        </div>
+      </fieldset>
+    </form>
+  );
+}
+
 type ContactFieldsProps = {
   value: ContactFields;
   expected?: ContactFields;
   onChange: (patch: Partial<ContactFields>) => void;
+  inputRef?: Ref<HTMLInputElement>;
+  autoFocus?: boolean;
 };
 
-function ContactFieldsInputs({ value, expected, onChange }: ContactFieldsProps) {
+function ContactFieldsInputs({
+  value,
+  expected,
+  onChange,
+  inputRef,
+  autoFocus,
+}: ContactFieldsProps) {
   const { t } = useI18n();
   const id = useId();
   const invalid =
@@ -39,6 +101,8 @@ function ContactFieldsInputs({ value, expected, onChange }: ContactFieldsProps) 
     normalizeContactValue(value.kind, value.value) === null;
   const valueProps = {
     id: `${id}-value`,
+    ref: inputRef,
+    autoFocus,
     required: true,
     "aria-invalid": invalid || undefined,
     "aria-describedby": invalid ? `${id}-error` : undefined,
