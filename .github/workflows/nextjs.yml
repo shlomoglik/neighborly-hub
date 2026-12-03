@@ -41,8 +41,8 @@ jobs:
           else
             pnpm exec prettier --check --ignore-unknown "${files[@]}"
           fi
-      - name: Test PR size guard without write credentials
-        run: node --test .github/scripts/pr-size*.test.mjs
+      - name: Test PR guardrails without write credentials
+        run: node --test .github/scripts/pr-size*.test.mjs .github/scripts/staging-eligibility*.test.mjs
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
@@ -199,3 +199,35 @@ jobs:
           path: artifacts/pilot/pilot-smoke.json
           if-no-files-found: ignore
           retention-days: 7
+
+  staging-eligibility:
+    name: Staging eligibility (dry run)
+    if: ${{ always() && github.event_name == 'pull_request' && github.base_ref == 'staging' }}
+    needs: [verify, database, pilot-smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout the policy already on Staging
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Report eligibility without changing the PR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERIFY_RESULT: ${{ needs.verify.result }}
+          DATABASE_RESULT: ${{ needs.database.result }}
+          PILOT_RESULT: ${{ needs.pilot-smoke.result }}
+        run: |
+          if [[ ! -f .github/scripts/staging-eligibility.mjs ]]; then
+            printf '%s\n' '## Staging eligibility (dry run): Blocked' '' 'Bootstrap: policy is not yet on Staging. No merge or deployment was requested.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          node .github/scripts/staging-eligibility.mjs
